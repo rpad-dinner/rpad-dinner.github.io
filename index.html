@@ -126,6 +126,27 @@
     .review-form label { display: grid; gap: 0.25rem; }
     .review-form :is(input,textarea,select) { padding: 0.45rem; font: inherit; }
     .review-form button { justify-self: start; }
+    .notifications { position: relative; }
+    .notifications summary { color: var(--paper); }
+    .notifications summary span {
+      display: inline-block; min-width: 1.35rem; padding: 0 0.25rem;
+      border-radius: 1rem; background: var(--paper); color: var(--dark-red); text-align: center;
+    }
+    .notification-panel {
+      position: absolute; z-index: 2; inset-inline-end: 0; width: min(23rem, calc(100vw - 2rem));
+      max-height: min(24rem, 65vh); overflow-y: auto; padding: 0.75rem;
+      border: 1px solid var(--gray); border-radius: 0.3rem;
+      background: var(--paper); color: var(--charcoal); box-shadow: 0 0.4rem 1rem #0002;
+    }
+    .site-header nav .notification-panel a { display: block; color: var(--link); }
+    .notification-panel ul { margin: 0; padding: 0; list-style: none; }
+    .notification-panel li { padding: 0.45rem 0; border-bottom: 1px solid var(--gray); }
+    .notification-panel time { display: block; font-size: 0.8rem; color: #555; }
+    @media (max-width: 36rem) {
+      .notification-panel { inset-inline-start: 0; inset-inline-end: auto; width: min(23rem, calc(100vw - 2rem)); }
+      .site-header nav { position: relative; }
+      .notifications { position: static; }
+    }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -142,6 +163,13 @@
         <nav aria-label="Site navigation">
           <a href="#food-rankings">Food Rankings</a>
           <a href="#about-rpad">About R-PAD</a>
+          <details class="notifications" id="notifications" hidden>
+            <summary>Messages <span id="notification-count" aria-live="polite" hidden></span></summary>
+            <div class="notification-panel">
+              <p id="notification-status" role="status"></p>
+              <ul id="notification-list"></ul>
+            </div>
+          </details>
         </nav>
       </div>
     </div>
@@ -341,6 +369,59 @@
     let active = '';
     let reviewer = null;
     let loadVersion = 0;
+    const notifications = document.querySelector('#notifications');
+    const notificationCount = document.querySelector('#notification-count');
+    const notificationStatus = document.querySelector('#notification-status');
+    const notificationList = document.querySelector('#notification-list');
+    let notificationVersion = 0;
+
+    async function refreshNotifications(markRead = false) {
+      if (!reviewer) return;
+      const version = ++notificationVersion;
+      const { data, error } = await api.rpc('review_notifications');
+      if (version !== notificationVersion) return;
+      if (error) {
+        notificationStatus.textContent = 'Could not load messages. Try reopening Messages.';
+        return;
+      }
+
+      const unread = data.filter(event => event.unread).length;
+      notificationCount.textContent = unread;
+      notificationCount.hidden = unread === 0;
+      notificationStatus.textContent = data.length ? '' : 'No messages yet.';
+      notificationList.replaceChildren();
+      for (const event of data) {
+        const href = '#restaurant/' + event.restaurant;
+        const restaurant = Array.from(document.querySelectorAll('[data-restaurant]'))
+          .find(link => link.getAttribute('href') === href)?.textContent || 'a restaurant';
+        const item = add(notificationList, 'li', '');
+        const message = event.kind === 'reply'
+          ? event.author + ' commented on your review of ' + restaurant
+          : event.author + ' reviewed ' + restaurant;
+        add(item, 'a', message).href = href;
+        const time = add(item, 'time', new Date(event.happened_at).toLocaleString());
+        time.dateTime = event.happened_at;
+      }
+
+      if (markRead && unread) {
+        const { error: markError } = await api.rpc('mark_review_notifications_read', {
+          p_through: data[0].happened_at
+        });
+        if (!markError && version === notificationVersion) notificationCount.hidden = true;
+      }
+    }
+
+    notifications.addEventListener('toggle', () => {
+      if (notifications.open) void refreshNotifications(true);
+    });
+    notificationList.addEventListener('click', event => {
+      if (event.target.closest('a')) notifications.open = false;
+    });
+    function checkNotifications() {
+      if (!document.hidden && !notifications.open) void refreshNotifications();
+    }
+    window.setInterval(checkNotifications, 30000);
+    document.addEventListener('visibilitychange', checkNotifications);
 
     function add(parent, tag, content, className) {
       const element = document.createElement(tag);
@@ -374,6 +455,16 @@
       const { data: { session } } = await api.auth.getSession();
       reviewer = session ? (await api.rpc('member_status')).data : null;
       syncControls();
+      notifications.hidden = !reviewer;
+      if (reviewer) {
+        void refreshNotifications();
+      } else {
+        ++notificationVersion;
+        notifications.open = false;
+        notificationCount.hidden = true;
+        notificationStatus.textContent = '';
+        notificationList.replaceChildren();
+      }
     }
 
     function wireAccountForm(id, handler) {
