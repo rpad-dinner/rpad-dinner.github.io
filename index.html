@@ -138,14 +138,15 @@
       border: 1px solid var(--gray); border-radius: 0.3rem;
       background: var(--paper); color: var(--charcoal); box-shadow: 0 0.4rem 1rem #0002;
     }
-    .site-header nav .notification-panel a { display: block; color: var(--link); }
+    .notification-panel a { color: var(--link); }
+    .notification-panel li a { display: block; }
+    .notifications summary { padding: 0.2rem 0.55rem; border: 1px solid currentColor; border-radius: 0.25rem; }
+    .notifications { margin-inline-start: auto; }
     .notification-panel ul { margin: 0; padding: 0; list-style: none; }
     .notification-panel li { padding: 0.45rem 0; border-bottom: 1px solid var(--gray); }
     .notification-panel time { display: block; font-size: 0.8rem; color: #555; }
     @media (max-width: 36rem) {
-      .notification-panel { inset-inline-start: 0; inset-inline-end: auto; width: min(23rem, calc(100vw - 2rem)); }
-      .site-header nav { position: relative; }
-      .notifications { position: static; }
+      .site-header nav { order: 1; }
     }
     [hidden] { display: none !important; }
   </style>
@@ -163,14 +164,15 @@
         <nav aria-label="Site navigation">
           <a href="#food-rankings">Food Rankings</a>
           <a href="#about-rpad">About R-PAD</a>
-          <details class="notifications" id="notifications" hidden>
-            <summary>Messages <span id="notification-count" aria-live="polite" hidden></span></summary>
-            <div class="notification-panel">
-              <p id="notification-status" role="status"></p>
-              <ul id="notification-list"></ul>
-            </div>
-          </details>
         </nav>
+        <details class="notifications" id="notifications">
+          <summary>Messages <span id="notification-count" aria-live="polite" hidden></span></summary>
+          <div class="notification-panel">
+            <p id="notification-login"><a href="#member-login">Log in</a> to see your messages.</p>
+            <p id="notification-status" role="status"></p>
+            <ul id="notification-list"></ul>
+          </div>
+        </details>
       </div>
     </div>
     <div class="header-content">
@@ -414,7 +416,7 @@
     notifications.addEventListener('toggle', () => {
       if (notifications.open) void refreshNotifications(true);
     });
-    notificationList.addEventListener('click', event => {
+    notifications.addEventListener('click', event => {
       if (event.target.closest('a')) notifications.open = false;
     });
     function checkNotifications() {
@@ -455,7 +457,7 @@
       const { data: { session } } = await api.auth.getSession();
       reviewer = session ? (await api.rpc('member_status')).data : null;
       syncControls();
-      notifications.hidden = !reviewer;
+      document.querySelector('#notification-login').hidden = Boolean(reviewer);
       if (reviewer) {
         void refreshNotifications();
       } else {
