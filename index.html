@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>R-PAD Dinner: Restaurant Rankings and Reviews Near CMU, Pittsburgh</title>
 <meta name="description" content="OpenReview for food around CMU. Rankings, reviews and travel times for restaurants, food trucks and campus dining near Carnegie Mellon University in Pittsburgh, from the R-PAD Lab.">
-<link rel="canonical" href="https://hebu24.github.io/rpad-dinner/">
+<link rel="canonical" href="https://rpad-dinner.github.io/">
 <meta property="og:title" content="R-PAD Dinner: Restaurant Rankings Near CMU">
 <meta property="og:description" content="OpenReview for food around CMU, from the R-PAD Lab at Carnegie Mellon University.">
-<meta property="og:url" content="https://hebu24.github.io/rpad-dinner/">
+<meta property="og:url" content="https://rpad-dinner.github.io/">
 <meta property="og:type" content="website">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&amp;display=swap">
   <style>
@@ -748,7 +748,16 @@
       }
     });
 
-    window.addEventListener('hashchange', showPage);
+    function refreshVisibleRankings() {
+      if (api && !document.hidden && location.hash === '#food-rankings') void loadScores();
+    }
+
+    window.addEventListener('hashchange', () => {
+      showPage();
+      refreshVisibleRankings();
+    });
+    document.addEventListener('visibilitychange', refreshVisibleRankings);
+    window.setInterval(refreshVisibleRankings, 30000);
     showPage();
     if (api) {
       void loadMemberRestaurants().then(() => {
